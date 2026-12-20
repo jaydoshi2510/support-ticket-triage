@@ -1,6 +1,6 @@
 # Support Ticket Triage
 
-A Python CLI that categorizes IT support tickets, scores their priority, and tracks SLA deadlines in SQLite — the first-pass triage a help desk does on every incoming ticket, automated with transparent rules.
+A Python CLI that categorizes IT support tickets, scores their priority, and tracks SLA deadlines in SQLite, the first-pass triage a help desk does on every incoming ticket, automated with transparent rules.
 
 ## The problem
 
@@ -8,12 +8,12 @@ Support queues fill up faster than analysts can read them. Someone has to decide
 
 ## Features
 
-- **Automatic categorization** — authentication, network, hardware, software, email, account, or general, based on keyword matching
-- **Priority scoring (P1–P4)** — urgency and impact signals ("outage", "entire team cannot work", "locked out", "battery swelling") produce a 0–100 score
-- **Explainable decisions** — every classification records which keywords matched, so routing can be justified, not just asserted
-- **SLA tracking** — deadline set from priority (P1: 4h, P2: 8h, P3: 24h, P4: 72h), with breached / at-risk / on-track reporting
-- **SQLite storage** — no server, no dependencies; the database is a single file
-- **Bulk import** — load tickets from JSON, plus sample data included
+- **Automatic categorization**, authentication, network, hardware, software, email, account, or general, based on keyword matching
+- **Priority scoring (P1–P4)**, urgency and impact signals ("outage", "entire team cannot work", "locked out", "battery swelling") produce a 0–100 score
+- **Explainable decisions**, every classification records which keywords matched, so routing can be justified, not just asserted
+- **SLA tracking**, deadline set from priority (P1: 4h, P2: 8h, P3: 24h, P4: 72h), with breached / at-risk / on-track reporting
+- **SQLite storage**, no server, no dependencies; the database is a single file
+- **Bulk import**, load tickets from JSON, plus sample data included
 
 ## Tech
 
