@@ -60,6 +60,7 @@ python3 -m triage.cli add --requester jane.doe --subject "Cannot log in" --body 
 python3 -m triage.cli sla
 python3 -m triage.cli stats
 python3 -m triage.cli resolve 1
+python3 -m triage.cli export queue.csv   # Exported N open ticket(s) to queue.csv
 ```
 
 Use `--db path/to/file.db` to point at a different database.
@@ -70,7 +71,7 @@ Use `--db path/to/file.db` to point at a different database.
 python3 -m unittest discover -s tests -v
 ```
 
-10 tests covering classification, priority scoring, SLA deadline calculation, queue ordering, resolution, breach detection, and stats.
+11 tests covering classification, priority scoring, SLA deadline calculation, queue ordering, resolution, breach detection, stats, and CSV export.
 
 ## Project structure
 
