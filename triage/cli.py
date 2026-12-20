@@ -2,11 +2,31 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from pathlib import Path
 
 from .db import TicketStore
+
+
+EXPORT_FIELDS = ["id", "requester", "subject", "category", "priority",
+                 "score", "status", "created_at", "sla_deadline"]
+
+
+def export_csv(store: TicketStore, path: str) -> int:
+    """Write open tickets (highest priority first) to a CSV file.
+
+    Returns the number of tickets written. Useful for sharing the
+    queue with a team lead or importing into a spreadsheet/BI tool.
+    """
+    tickets = store.list_open()
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=EXPORT_FIELDS,
+                                extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(tickets)
+    return len(tickets)
 
 
 def _fmt(ticket: dict) -> str:
@@ -31,6 +51,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("list", help="List open tickets, highest priority first")
     sub.add_parser("sla", help="Show SLA report (breached / at risk / on track)")
     sub.add_parser("stats", help="Show counts by category and priority")
+
+    p_export = sub.add_parser("export", help="Export open tickets to CSV")
+    p_export.add_argument("file", help="CSV file to write")
 
     p_resolve = sub.add_parser("resolve", help="Mark a ticket resolved")
     p_resolve.add_argument("id", type=int)
@@ -59,6 +82,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Total tickets: {stats['total']}")
             for row in stats["breakdown"]:
                 print(f"  {row['category']:<14} {row['priority']}  {row['n']}")
+        elif args.command == "export":
+            n = export_csv(store, args.file)
+            print(f"Exported {n} open ticket(s) to {args.file}")
         elif args.command == "resolve":
             ticket = store.resolve(args.id)
             print(_fmt(ticket) if ticket else f"No ticket #{args.id}")
