@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from triage.classifier import classify
+from triage.cli import export_csv
 from triage.db import TicketStore
 
 
@@ -60,6 +61,18 @@ class StoreTests(unittest.TestCase):
         self.store.add("a", "Password issue", created_at=old)
         report = self.store.sla_report()
         self.assertEqual(len(report["breached"]), 1)
+
+    def test_export_csv_writes_open_tickets(self):
+        import csv as csv_module
+        self.store.add("a", "VPN down for everyone", "urgent, cannot work")
+        resolved = self.store.add("b", "Printer jammed")
+        self.store.resolve(resolved["id"])
+        out = Path(self.tmp.name) / "queue.csv"
+        self.assertEqual(export_csv(self.store, str(out)), 1)
+        rows = list(csv_module.DictReader(out.open()))
+        self.assertEqual(rows[0]["requester"], "a")
+        self.assertEqual(rows[0]["category"], "network")
+        self.assertIn("sla_deadline", rows[0])
 
     def test_stats_counts(self):
         self.store.add("a", "VPN down")
