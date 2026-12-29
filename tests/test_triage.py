@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from triage.classifier import classify
+from triage.classifier import classify, route_for
 from triage.cli import export_csv
 from triage.db import TicketStore
 
@@ -73,6 +73,51 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(rows[0]["requester"], "a")
         self.assertEqual(rows[0]["category"], "network")
         self.assertIn("sla_deadline", rows[0])
+        self.assertEqual(rows[0]["assigned_team"], "Network Operations")
+
+    def test_team_routing_by_category(self):
+        self.assertEqual(route_for("network"), "Network Operations")
+        self.assertEqual(route_for("authentication"), "Identity and Access")
+        self.assertEqual(route_for("general"), "Service Desk")
+        self.assertEqual(route_for("unknown-thing"), "Service Desk")
+        self.assertEqual(classify("VPN connection drops").team,
+                         "Network Operations")
+
+    def test_add_stores_assigned_team(self):
+        ticket = self.store.add("a", "Laptop battery swelling")
+        self.assertEqual(ticket["assigned_team"], "Desktop Support")
+
+    def test_list_open_filters_by_team(self):
+        self.store.add("a", "VPN down for everyone", "urgent, cannot work")
+        self.store.add("b", "Printer jammed", "just me")
+        network = self.store.list_open(team="network operations")
+        self.assertEqual([t["requester"] for t in network], ["a"])
+        self.assertEqual(len(self.store.list_open()), 2)
+
+    def test_old_database_gets_team_column(self):
+        import sqlite3
+        old_path = Path(self.tmp.name) / "old.db"
+        conn = sqlite3.connect(old_path)
+        conn.execute(
+            "CREATE TABLE tickets (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " requester TEXT NOT NULL, subject TEXT NOT NULL,"
+            " body TEXT NOT NULL DEFAULT '', category TEXT NOT NULL,"
+            " priority TEXT NOT NULL, score INTEGER NOT NULL,"
+            " status TEXT NOT NULL DEFAULT 'open',"
+            " created_at TEXT NOT NULL, sla_deadline TEXT NOT NULL,"
+            " resolved_at TEXT)")
+        conn.execute(
+            "INSERT INTO tickets (requester, subject, category, priority,"
+            " score, created_at, sla_deadline) VALUES"
+            " ('a', 'VPN down', 'network', 'P2', 60,"
+            " '2026-12-28T00:00:00+00:00', '2026-12-28T08:00:00+00:00')")
+        conn.commit(); conn.close()
+        store = TicketStore(old_path)
+        try:
+            self.assertEqual(store.list_open()[0]["assigned_team"],
+                             "Network Operations")
+        finally:
+            store.close()
 
     def test_stats_counts(self):
         self.store.add("a", "VPN down")
