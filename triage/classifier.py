@@ -42,6 +42,23 @@ IMPACT_KEYWORDS: dict[str, int] = {
 # SLA target in hours by priority, a common help-desk convention.
 SLA_HOURS = {"P1": 4, "P2": 8, "P3": 24, "P4": 72}
 
+# Routing rules: which team owns each category. General tickets stay
+# with the service desk until a human reclassifies them.
+TEAM_ROUTING = {
+    "authentication": "Identity and Access",
+    "network": "Network Operations",
+    "hardware": "Desktop Support",
+    "software": "Application Support",
+    "email": "Messaging Support",
+    "account": "Identity and Access",
+    "general": "Service Desk",
+}
+
+
+def route_for(category: str) -> str:
+    """Return the team that owns a category, Service Desk if unknown."""
+    return TEAM_ROUTING.get(category, "Service Desk")
+
 
 @dataclass
 class Classification:
@@ -49,6 +66,7 @@ class Classification:
     priority: str
     score: int
     matched: list[str] = field(default_factory=list)
+    team: str = "Service Desk"
 
 
 def _contains(text: str, phrase: str) -> bool:
@@ -82,4 +100,5 @@ def classify(subject: str, body: str = "") -> Classification:
     else:
         priority = "P4"
 
-    return Classification(best_category, priority, score, matched)
+    return Classification(best_category, priority, score, matched,
+                          route_for(best_category))

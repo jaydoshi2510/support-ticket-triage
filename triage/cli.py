@@ -11,7 +11,8 @@ from .db import TicketStore
 
 
 EXPORT_FIELDS = ["id", "requester", "subject", "category", "priority",
-                 "score", "status", "created_at", "sla_deadline"]
+                 "score", "status", "assigned_team", "created_at",
+                 "sla_deadline"]
 
 
 def export_csv(store: TicketStore, path: str) -> int:
@@ -32,7 +33,9 @@ def export_csv(store: TicketStore, path: str) -> int:
 def _fmt(ticket: dict) -> str:
     return (f"#{ticket['id']:<3} [{ticket['priority']}] score={ticket['score']:<3} "
             f"{ticket['category']:<14} {ticket['subject']} "
-            f"(from {ticket['requester']}, SLA {ticket['sla_deadline'][:16]})")
+            f"(from {ticket['requester']}, "
+            f"team {ticket.get('assigned_team', 'Service Desk')}, "
+            f"SLA {ticket['sla_deadline'][:16]})")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -48,7 +51,8 @@ def main(argv: list[str] | None = None) -> int:
     p_import = sub.add_parser("import", help="Import tickets from a JSON file")
     p_import.add_argument("file")
 
-    sub.add_parser("list", help="List open tickets, highest priority first")
+    p_list = sub.add_parser("list", help="List open tickets, highest priority first")
+    p_list.add_argument("--team", help="Only show tickets routed to this team")
     sub.add_parser("sla", help="Show SLA report (breached / at risk / on track)")
     sub.add_parser("stats", help="Show counts by category and priority")
 
@@ -69,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(_fmt(store.add(t["requester"], t["subject"], t.get("body", ""))))
             print(f"Imported {len(tickets)} tickets.")
         elif args.command == "list":
-            open_tickets = store.list_open()
+            open_tickets = store.list_open(team=args.team)
             print("\n".join(_fmt(t) for t in open_tickets) or "No open tickets.")
         elif args.command == "sla":
             report = store.sla_report()

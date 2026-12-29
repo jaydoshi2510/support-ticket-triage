@@ -5,7 +5,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .classifier import SLA_HOURS, classify
+from .classifier import SLA_HOURS, classify, route_for
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tickets (
@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS tickets (
     priority TEXT NOT NULL,
     score INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'open',
+    assigned_team TEXT NOT NULL DEFAULT 'Service Desk',
     created_at TEXT NOT NULL,
     sla_deadline TEXT NOT NULL,
     resolved_at TEXT
@@ -33,7 +34,22 @@ class TicketStore:
         self.conn = sqlite3.connect(str(db_path))
         self.conn.row_factory = sqlite3.Row
         self.conn.execute(SCHEMA)
+        self._migrate()
         self.conn.commit()
+
+    def _migrate(self) -> None:
+        """Add assigned_team to databases created before team routing."""
+        columns = {row[1] for row in
+                   self.conn.execute("PRAGMA table_info(tickets)")}
+        if "assigned_team" not in columns:
+            self.conn.execute(
+                "ALTER TABLE tickets ADD COLUMN assigned_team TEXT"
+                " NOT NULL DEFAULT 'Service Desk'")
+            for ticket_id, category in self.conn.execute(
+                    "SELECT id, category FROM tickets").fetchall():
+                self.conn.execute(
+                    "UPDATE tickets SET assigned_team = ? WHERE id = ?",
+                    (route_for(category), ticket_id))
 
     def add(self, requester: str, subject: str, body: str = "",
             created_at: datetime | None = None) -> dict:
@@ -42,9 +58,11 @@ class TicketStore:
         deadline = created + timedelta(hours=SLA_HOURS[result.priority])
         cur = self.conn.execute(
             "INSERT INTO tickets (requester, subject, body, category, priority,"
-            " score, created_at, sla_deadline) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            " score, assigned_team, created_at, sla_deadline)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (requester, subject, body, result.category, result.priority,
-             result.score, created.isoformat(), deadline.isoformat()),
+             result.score, result.team, created.isoformat(),
+             deadline.isoformat()),
         )
         self.conn.commit()
         return self.get(cur.lastrowid)
@@ -54,10 +72,15 @@ class TicketStore:
             "SELECT * FROM tickets WHERE id = ?", (ticket_id,)).fetchone()
         return dict(row) if row else None
 
-    def list_open(self) -> list[dict]:
-        rows = self.conn.execute(
-            "SELECT * FROM tickets WHERE status = 'open'"
-            " ORDER BY score DESC, sla_deadline ASC").fetchall()
+    def list_open(self, team: str | None = None) -> list[dict]:
+        """Open tickets, highest score first, optionally for one team."""
+        query = "SELECT * FROM tickets WHERE status = 'open'"
+        params: tuple = ()
+        if team:
+            query += " AND assigned_team = ? COLLATE NOCASE"
+            params = (team,)
+        query += " ORDER BY score DESC, sla_deadline ASC"
+        rows = self.conn.execute(query, params).fetchall()
         return [dict(r) for r in rows]
 
     def resolve(self, ticket_id: int) -> dict | None:
