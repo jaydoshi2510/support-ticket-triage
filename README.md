@@ -9,8 +9,9 @@ Support queues fill up faster than analysts can read them. Someone has to decide
 ## Features
 
 - **Automatic categorization**, authentication, network, hardware, software, email, account, or general, based on keyword matching
-- **Priority scoring (P1–P4)**, urgency and impact signals ("outage", "entire team cannot work", "locked out", "battery swelling") produce a 0–100 score
+- **Priority scoring (P1 to P4)**, urgency and impact signals ("outage", "entire team cannot work", "locked out", "battery swelling") produce a 0 to 100 score
 - **Explainable decisions**, every classification records which keywords matched, so routing can be justified, not just asserted
+- **Team routing**, each category routes to an owning team (network to Network Operations, authentication and account to Identity and Access, hardware to Desktop Support, software to Application Support, email to Messaging Support, general stays with the Service Desk), stored on the ticket and filterable with `list --team`
 - **SLA tracking**, deadline set from priority (P1: 4h, P2: 8h, P3: 24h, P4: 72h), with breached / at-risk / on-track reporting
 - **SQLite storage**, no server, no dependencies; the database is a single file
 - **Bulk import**, load tickets from JSON, plus sample data included
@@ -36,14 +37,14 @@ python3 -m triage.cli import data/sample_tickets.json
 ```
 
 ```
-#1   [P1] score=100 network        VPN down for everyone in the office (from priya.sharma, SLA 2026-12-20T00:05)
-#2   [P3] score=30  authentication Locked out after password change (from marcus.lee, SLA 2026-12-20T20:05)
-#3   [P4] score=15  email          Outlook calendar invite not sending (from sara.ahmed, SLA 2026-12-22T20:05)
-#4   [P3] score=35  hardware       Laptop battery swelling (from tom.becker, SLA 2026-12-20T20:05)
-#5   [P4] score=20  account        New hire account setup for Monday (from nina.patel, SLA 2026-12-22T20:05)
-#6   [P4] score=20  software       App closes with error on export (from alex.roy, SLA 2026-12-22T20:05)
-#7   [P3] score=40  network        Wi-Fi connection drops in meeting room (from julia.kim, SLA 2026-12-20T20:05)
-#8   [P4] score=10  hardware       Printer on third floor jammed (from omar.haddad, SLA 2026-12-22T20:05)
+#1   [P1] score=100 network        VPN down for everyone in the office (from priya.sharma, team Network Operations, SLA 2026-12-29T04:02)
+#2   [P3] score=30  authentication Locked out after password change (from marcus.lee, team Identity and Access, SLA 2026-12-30T00:02)
+#3   [P4] score=15  email          Outlook calendar invite not sending (from sara.ahmed, team Messaging Support, SLA 2027-01-01T00:02)
+#4   [P3] score=35  hardware       Laptop battery swelling (from tom.becker, team Desktop Support, SLA 2026-12-30T00:02)
+#5   [P4] score=20  account        New hire account setup for Monday (from nina.patel, team Identity and Access, SLA 2027-01-01T00:02)
+#6   [P4] score=20  software       App closes with error on export (from alex.roy, team Application Support, SLA 2027-01-01T00:02)
+#7   [P3] score=40  network        Wi-Fi connection drops in meeting room (from julia.kim, team Network Operations, SLA 2026-12-30T00:02)
+#8   [P4] score=10  hardware       Printer on third floor jammed (from omar.haddad, team Desktop Support, SLA 2027-01-01T00:02)
 Imported 8 tickets.
 ```
 
@@ -51,6 +52,7 @@ List the open queue, highest priority first:
 
 ```bash
 python3 -m triage.cli list
+python3 -m triage.cli list --team "Network Operations"   # one team queue only
 ```
 
 Add a single ticket, check SLA health, view stats, resolve a ticket:
@@ -71,7 +73,7 @@ Use `--db path/to/file.db` to point at a different database.
 python3 -m unittest discover -s tests -v
 ```
 
-11 tests covering classification, priority scoring, SLA deadline calculation, queue ordering, resolution, breach detection, stats, and CSV export.
+15 tests covering classification, priority scoring, team routing (including migration of older databases), SLA deadline calculation, queue ordering and team filtering, resolution, breach detection, stats, and CSV export.
 
 ## Project structure
 
@@ -97,7 +99,6 @@ tests/
 ## Future improvements
 
 - REST API layer (FastAPI) so tickets can be submitted over HTTP
-- Assignment rules (route categories to specific teams)
 - Email ingestion to create tickets from a support inbox
 
 ## License
